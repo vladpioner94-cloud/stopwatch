@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Секундомер и Таймер</title>
+<style>
+* { box-sizing: border-box; font-family: sans-serif; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0f172a; color: #f8fafc; padding: 16px; }
+.timer-app { width: 100%; max-width: 440px; background: #1e293b; padding: 24px; border-radius: 20px; box-shadow: 0 16px 36px #0007; }
+.tabs, .controls, .inputs { display: flex; gap: 10px; }
+.tabs { background: #0f172a; padding: 5px; border-radius: 12px; margin-bottom: 20px; }
+.tab, .btn { flex: 1; border: 0; border-radius: 9px; padding: 12px; font-weight: 600; cursor: pointer; transition: .2s; }
+.tab { background: transparent; color: #94a3b8; }
+.tab.active { background: #38bdf8; color: #0f172a; }
+.inputs { justify-content: center; margin-bottom: 16px; }
+.inputs.hide { display: none; }
+.inputs input { width: 85px; padding: 8px; text-align: center; font-size: 18px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; }
+.display { font-size: 56px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; margin: 10px 0 16px; }
+.display.end { color: #ef4444; animation: p 0.8s infinite; }
+@keyframes p { 50% { opacity: .3; } }
+.status { text-align: center; font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+.btn.start { background: #22c55e; color: #fff; }
+.btn.pause { background: #f59e0b; color: #0f172a; }
+.btn.reset { background: #ef4444; color: #fff; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.author { margin-top: 20px; padding-top: 14px; border-top: 1px solid #334155; font-size: 12px; color: #94a3b8; text-align: center; line-height: 1.5; }
+@media (max-width: 420px) { .display { font-size: 42px; } }
+</style>
+</head>
+<body>
+
+<div class="timer-app">
+<div class="tabs">
+<button class="tab active" id="tabSw">Секундомер</button>
+<button class="tab" id="tabTm">Таймер</button>
+</div>
+
+<div class="inputs hide" id="inputs">
+<input type="number" id="min" min="0" max="99" value="1" title="Минуты">
+<input type="number" id="sec" min="0" max="59" value="0" title="Секунды">
+</div>
+
+<div class="display" id="display">00:00:00</div>
+<div class="status" id="status">Остановлен</div>
+
+<div class="controls">
+<button class="btn start" id="start">Старт</button>
+<button class="btn pause" id="pause" disabled>Пауза</button>
+<button class="btn reset" id="reset">Сброс</button>
+</div>
+
+<div class="author">
+<b>Практическое задание № 1</b><br>
+Автор: Иванов И.И., гр. № 418<br>
+Специальность: 09.02.07
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let mode = 'sw', run = false, base = 0, stamp = 0, limit = 0, timerId = null;
+
+// Форматирование в MM:SS:CC
+const fmt = ms => {
+ms = Math.max(0, ms);
+const cs = Math.floor(ms / 10), s = Math.floor(cs / 100), m = Math.floor(s / 60);
+return [m, s % 60, cs % 100].map(n => String(n).padStart(2, '0')).join(':');
+};
+
+// Обновление интерфейса и проверка завершения таймера
+function render() {
+const cur = base + (run ? Date.now() - stamp : 0);
+let val = mode === 'sw' ? cur : limit - cur;
+
+if (mode === 'tm' && run && val <= 0) {
+clearInterval(timerId);
+run = false;
+base = limit;
+val = 0;
+$('status').textContent = 'Время вышло!';
+}
+
+$('display').textContent = fmt(val);
+$('display').classList.toggle('end', mode === 'tm' && limit > 0 && base >= limit && !run);
+$('start').disabled = run || (mode === 'tm' && base >= limit);
+$('pause').disabled = !run;
+if (run) $('status').textContent = 'Запущен';
+}
+
+function readTimer() {
+limit = (Number($('min').value) * 60 + Number($('sec').value)) * 1000;
+if (!run) base = 0;
+}
+
+function start() {
+if (run) return;
+if (mode === 'tm' && base === 0) {
+readTimer();
+if (limit <= 0) return $('status').textContent = 'Введите время > 0';
+}
+if (mode === 'tm' && base >= limit) return;
+stamp = Date.now();
+run = true;
+timerId = setInterval(render, 10);
+render();
+}
+
+function pause() {
+if (!run) return;
+clearInterval(timerId);
+base += Date.now() - stamp;
+run = false;
+$('status').textContent = 'На паузе';
+render();
+}
+
+function reset() {
+clearInterval(timerId);
+run = false;
+base = 0;
+if (mode === 'tm') readTimer();
+$('status').textContent = 'Остановлен';
+render();
+}
+
+function switchMode(m) {
+if (mode === m) return;
+if (run) pause(); // сохраняем состояние при переключении
+mode = m;
+$('tabSw').classList.toggle('active', m === 'sw');
+$('tabTm').classList.toggle('active', m === 'tm');
+$('inputs').classList.toggle('hide', m === 'sw');
+if (m === 'tm') readTimer();
+$('status').textContent = 'Остановлен';
+render();
+}
+
+$('start').onclick = start;
+$('pause').onclick = pause;
+$('reset').onclick = reset;
+$('tabSw').onclick = () => switchMode('sw');
+$('tabTm').onclick = () => switchMode('tm');
+$('min').oninput = $('sec').oninput = () => { if (mode === 'tm' && !run) { readTimer(); render(); } };
+document.addEventListener('visibilitychange', () => !document.hidden && render());
+render();
+</script>
+</body>
+</html>
